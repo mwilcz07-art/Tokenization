@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Token & Attention Visualizer</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:ital,wght@0,300;0,400;0,600;1,300&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg: #0a0a0f;
+  --surface: #12121a;
+  --surface2: #1a1a28;
+  --border: #2a2a40;
+  --text: #e8e8f0;
+  --text-muted: #6a6a88;
+  --accent: #7c6af7;
+  --accent2: #f76aac;
+  --accent3: #6af7c4;
+  --accent4: #f7c46a;
+
+  --animal: #ff9f43;
+  --emotion: #ee5a78;
+  --tech: #4ecdc4;
+  --action: #a8e6cf;
+  --time: #c3b1e1;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 40px 24px 80px;
+  max-width: 1100px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+
+/* Background grid */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 40px 40px;
+  opacity: 0.3;
+  pointer-events: none;
+  z-index: 0;
+}
+
+body > * { position: relative; z-index: 1; }
+
+/* Header */
+.site-header {
+  padding: 60px 0 40px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 48px;
+}
+
+.site-header h1 {
+  font-family: 'Space Mono', monospace;
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 50%, var(--accent3) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 16px;
+}
+
+.site-header p {
+  color: var(--text-muted);
+  font-size: 1rem;
+  font-weight: 300;
+}
+
+.pipeline-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  padding: 6px 16px;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+  margin-top: 16px;
+}
+
+.pipeline-badge span { color: var(--accent); }
+
+/* Section labels */
+.section-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 8px;
+  display: block;
+}
+
+section {
+  margin-bottom: 64px;
+}
+
+h2 {
+  font-family: 'Space Mono', monospace;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin-bottom: 16px;
+  color: var(--text);
+}
+
+p {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  margin-bottom: 16px;
+}
+
+/* Input */
+.input-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+#input-text {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.9rem;
+  color: var(--text);
+  transition: border-color 0.2s;
+  outline: none;
+}
+
+#input-text:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(124,106,247,0.12);
+}
+
+#input-text::placeholder { color: var(--text-muted); }
+
+/* Buttons */
+button {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 18px;
+  transition: all 0.2s;
+}
+
+#analyze-button {
+  background: var(--accent);
+  color: #fff;
+}
+
+#analyze-button:hover {
+  background: #9584ff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 20px rgba(124,106,247,0.4);
+}
+
+.secondary-btn {
+  background: var(--surface2);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.secondary-btn:hover {
+  background: var(--border);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+/* Token count */
+#token-count {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-bottom: 20px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  display: inline-block;
+}
+
+#token-count strong { color: var(--accent3); }
+
+/* Token container */
+.token-container {
+  position: relative;
+  min-height: 60px;
+}
+
+.token-box {
+  display: inline-block;
+  border: 1px solid var(--border);
+  margin: 4px;
+  padding: 7px 14px;
+  border-radius: 6px;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+  background: var(--surface);
+  color: var(--text);
+  position: relative;
+}
+
+.token-box::after {
+  content: attr(data-index);
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  font-size: 0.55rem;
+  background: var(--border);
+  color: var(--text-muted);
+  border-radius: 3px;
+  padding: 1px 3px;
+  line-height: 1;
+}
+
+.token-box:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+  border-color: var(--accent);
+}
+
+.token-box.highlight {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent), 0 6px 20px rgba(124,106,247,0.3);
+}
+
+.token-box.animal  { background: rgba(255,159,67,0.15);  border-color: rgba(255,159,67,0.4);  color: var(--animal); }
+.token-box.emotion { background: rgba(238,90,120,0.15);  border-color: rgba(238,90,120,0.4);  color: var(--emotion); }
+.token-box.tech    { background: rgba(78,205,196,0.15);  border-color: rgba(78,205,196,0.4);  color: var(--tech); }
+.token-box.action  { background: rgba(168,230,207,0.15); border-color: rgba(168,230,207,0.4); color: var(--action); }
+.token-box.time    { background: rgba(195,177,225,0.15); border-color: rgba(195,177,225,0.4); color: var(--time); }
+
+#attention-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+/* Legend */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--text-muted);
+}
+
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* Context section */
+.context-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+}
+
+#context-sentence {
+  font-family: 'Space Mono', monospace;
+  font-size: 1.05rem;
+  color: var(--text);
+  margin-bottom: 16px;
+  padding: 16px;
+  background: var(--surface2);
+  border-radius: 8px;
+  border-left: 3px solid var(--accent);
+}
+
+.btn-group {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.ctx-btn-0 { background: rgba(124,106,247,0.2); color: var(--accent); border: 1px solid rgba(124,106,247,0.4); }
+.ctx-btn-0:hover { background: rgba(124,106,247,0.35); transform: translateY(-1px); }
+.ctx-btn-1 { background: rgba(110,200,150,0.2); color: var(--accent3); border: 1px solid rgba(110,200,150,0.4); }
+.ctx-btn-1:hover { background: rgba(110,200,150,0.35); transform: translateY(-1px); }
+
+#context-explanation {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  margin-bottom: 0;
+  font-style: italic;
+}
+
+/* Embeddings */
+#vector-demo {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 12px;
+  height: 300px;
+  position: relative;
+  margin-top: 16px;
+  overflow: hidden;
+}
+
+#vector-demo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 30% 40%, rgba(124,106,247,0.08) 0%, transparent 60%),
+    radial-gradient(ellipse at 70% 70%, rgba(247,106,172,0.06) 0%, transparent 50%);
+}
+
+.point {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: default;
+}
+
+.point-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: transform 0.2s;
+}
+
+.point:hover .point-dot { transform: scale(1.6); }
+
+.point-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.point:hover .point-label { color: var(--text); }
+
+/* Pipeline */
+.pipeline-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.pipeline-step {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.pipeline-step:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.pipeline-step::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+}
+
+.pipeline-step:nth-child(1)::before { background: var(--accent); }
+.pipeline-step:nth-child(2)::before { background: var(--accent2); }
+.pipeline-step:nth-child(3)::before { background: var(--accent3); }
+.pipeline-step:nth-child(4)::before { background: var(--accent4); }
+
+.step-num {
+  font-family: 'Space Mono', monospace;
+  font-size: 1.8rem;
+  font-weight: 700;
+  opacity: 0.08;
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  line-height: 1;
+}
+
+.step-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.step-desc {
+  font-size: 0.83rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.pipeline-note {
+  margin-top: 16px;
+  padding: 16px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  border-left: 3px solid var(--accent4);
+}
+
+.pipeline-note strong { color: var(--accent4); }
+
+/* Divider */
+hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 48px 0;
+}
+</style>
+</head>
+
+<body>
+
+<header class="site-header">
+  <span class="section-label">interactive demo</span>
+  <h1>AI Token & Attention Visualizer</h1>
+  <p>Explore how language models process text — step by step.</p>
+  <div class="pipeline-badge">
+    <span>Tokenization</span> → <span>Embeddings</span> → <span>Attention</span> → <span>Output</span>
+  </div>
+</header>
+
+<!-- TOKENIZE -->
+<section>
+  <span class="section-label">01 — tokenization</span>
+  <h2>Analyze Text</h2>
+  <p>Enter a sentence to split it into tokens. Click any token to visualize its attention connections.</p>
+
+  <div class="input-row">
+    <input type="text" id="input-text" placeholder="Enter a sentence to analyze…">
+    <button id="analyze-button">Analyze →</button>
+  </div>
+
+  <div id="token-count"></div>
+
+  <div class="token-container">
+    <canvas id="attention-canvas"></canvas>
+    <div id="token-boxes"></div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--animal)"></div> Animal</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--emotion)"></div> Emotion</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--tech)"></div> Tech</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--action)"></div> Action</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--time)"></div> Time</div>
+  </div>
+</section>
+
+<hr>
+
+<!-- CONTEXT -->
+<section>
+  <span class="section-label">02 — context & meaning</span>
+  <h2>Context Changes Meaning</h2>
+  <p>The same word can mean different things. Toggle contexts to see how surrounding words shift interpretation.</p>
+
+  <div class="context-card">
+    <p id="context-sentence">The bank approved my loan.</p>
+    <div class="btn-group">
+      <button class="ctx-btn-0" onclick="changeContext(0)">💳 Financial</button>
+      <button class="ctx-btn-1" onclick="changeContext(1)">🌊 River</button>
+    </div>
+    <p id="context-explanation"></p>
+  </div>
+</section>
+
+<hr>
+
+<!-- EMBEDDINGS -->
+<section>
+  <span class="section-label">03 — embeddings</span>
+  <h2>Embedding Space</h2>
+  <p>Tokens become numeric vectors. Semantically similar words cluster together in this high-dimensional space.</p>
+  <button class="secondary-btn" onclick="generateVectorDemo()">Generate Embedding Space</button>
+  <div id="vector-demo"></div>
+</section>
+
+<hr>
+
+<!-- ATTENTION -->
+<section>
+  <span class="section-label">04 — attention mechanism</span>
+  <h2>Attention Visualization</h2>
+  <p>Click any token above to see its attention connections. Or load an example sentence first.</p>
+  <button class="secondary-btn" onclick="loadAttentionExample()">Load Attention Example</button>
+</section>
+
+<hr>
+
+<!-- PIPELINE -->
+<section>
+  <span class="section-label">05 — full pipeline</span>
+  <h2>How It All Connects</h2>
+
+  <div class="pipeline-grid">
+    <div class="pipeline-step">
+      <div class="step-num">1</div>
+      <div class="step-title">Tokenization</div>
+      <p class="step-desc">Raw text is split into discrete tokens — words, subwords, or characters.</p>
+    </div>
+    <div class="pipeline-step">
+      <div class="step-num">2</div>
+      <div class="step-title">Embeddings</div>
+      <p class="step-desc">Each token is mapped to a high-dimensional numeric vector in embedding space.</p>
+    </div>
+    <div class="pipeline-step">
+      <div class="step-num">3</div>
+      <div class="step-title">Attention</div>
+      <p class="step-desc">Tokens dynamically weigh their relationships to every other token in context.</p>
+    </div>
+    <div class="pipeline-step">
+      <div class="step-num">4</div>
+      <div class="step-title">Output Layer</div>
+      <p class="step-desc">Transformed representations predict the next token or generate a full response.</p>
+    </div>
+  </div>
+
+  <div class="pipeline-note">
+    Attention is what lets models resolve ambiguity like: <strong>"He threw the ball because he was excited"</strong> — who is "he"? The model attends back to earlier context to resolve the reference.
+  </div>
+</section>
+
+<script>
+const inputText = document.getElementById('input-text');
+const analyzeButton = document.getElementById('analyze-button');
+const tokenBoxesElement = document.getElementById('token-boxes');
+const tokenCountElement = document.getElementById('token-count');
+const canvas = document.getElementById("attention-canvas");
+const ctx = canvas.getContext("2d");
+
+const semanticGroups = {
+    animal: ["dog","cat","wolf","lion","tiger","mouse","rat","hamster","squirrel"],
+    emotion: ["happy","sad","angry","excited","fear"],
+    tech: ["computer","ai","robot","code","software"],
+    action: ["run","jump","fight","build","analyze"],
+    time: ["today","tomorrow","yesterday","future","past"]
+};
+
+function getCategory(token) {
+    token = token.toLowerCase();
+    for (let cat in semanticGroups) {
+        if (semanticGroups[cat].includes(token)) return cat;
+    }
+    return null;
+}
+
+analyzeButton.addEventListener('click', () => {
+    const text = inputText.value.trim();
+    if (!text) return;
+
+    const tokens = text.match(/\S+/g) || [];
+    const estimatedTokenCount = Math.ceil(text.length / 4);
+
+    tokenCountElement.innerHTML =
+        `Actual tokens: <strong>${tokens.length}</strong> &nbsp;|&nbsp; Estimated (÷4 rule): <strong>${estimatedTokenCount}</strong>`;
+
+    tokenBoxesElement.innerHTML = "";
+
+    tokens.forEach((token, i) => {
+        const div = document.createElement("div");
+        div.className = "token-box";
+        const cat = getCategory(token);
+        if (cat) div.classList.add(cat);
+        div.innerText = token;
+        div.dataset.index = i;
+        tokenBoxesElement.appendChild(div);
+    });
+
+    setupAttention(tokens);
+});
+
+function setupAttention(tokens) {
+    const boxes = document.querySelectorAll(".token-box");
+    resizeCanvas();
+    boxes.forEach(box => {
+        box.addEventListener("click", () => {
+            clearLines();
+            boxes.forEach(b => b.classList.remove('highlight'));
+            box.classList.add('highlight');
+            const index = parseInt(box.dataset.index);
+            simulateAttention(index, tokens.length);
+        });
+    });
+}
+
+function simulateAttention(index, total) {
+    const boxes = document.querySelectorAll(".token-box");
+    const containerRect = tokenBoxesElement.getBoundingClientRect();
+    const source = boxes[index].getBoundingClientRect();
+
+    boxes.forEach((box, i) => {
+        if (i !== index && Math.random() > 0.5) {
+            const target = box.getBoundingClientRect();
+            drawLine(
+                source.left + source.width/2 - containerRect.left,
+                source.top + source.height/2 - containerRect.top,
+                target.left + target.width/2 - containerRect.left,
+                target.top + target.height/2 - containerRect.top
+            );
+        }
+    });
+}
+
+function drawLine(x1, y1, x2, y2) {
+    const gradient = ctx.createLinearGradient(x1, y1, x2, y2);
+    gradient.addColorStop(0, "rgba(124,106,247,0.8)");
+    gradient.addColorStop(1, "rgba(247,106,172,0.3)");
+    ctx.strokeStyle = gradient;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+}
+
+function clearLines() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    document.querySelectorAll(".token-box").forEach(b => b.classList.remove('highlight'));
+}
+
+function resizeCanvas() {
+    const container = tokenBoxesElement.getBoundingClientRect();
+    canvas.width = container.width;
+    canvas.height = Math.max(container.height, 80);
+    canvas.style.width = container.width + 'px';
+    canvas.style.height = Math.max(container.height, 80) + 'px';
+}
+
+function changeContext(mode) {
+    const sentence = document.getElementById('context-sentence');
+    const explanation = document.getElementById('context-explanation');
+
+    if (mode === 0) {
+        sentence.innerText = "The bank approved my loan.";
+        explanation.innerText =
+            "Here 'bank' refers to a financial institution. The model attends to words like 'loan' and 'approved'.";
+    } else {
+        sentence.innerText = "We sat by the river bank.";
+        explanation.innerText =
+            "Here 'bank' refers to land beside a river. The model attends to 'river'.";
+    }
+}
+
+const dotColors = [
+  '#7c6af7','#f76aac','#6af7c4','#f7c46a','#6ab4f7',
+  '#f76a6a','#c46af7','#6af77c','#f7a06a','#6af7e8'
+];
+
+function generateVectorDemo() {
+    const demo = document.getElementById("vector-demo");
+    demo.innerHTML = "";
+
+    const words = ["dog","cat","wolf","computer","ai"];
+    words.forEach((word, i) => {
+        const point = document.createElement("div");
+        point.className = "point";
+        point.style.left = (10 + Math.random()*78) + "%";
+        point.style.top  = (10 + Math.random()*78) + "%";
+
+        const dot = document.createElement("div");
+        dot.className = "point-dot";
+        dot.style.background = dotColors[i % dotColors.length];
+        dot.style.boxShadow = `0 0 8px ${dotColors[i % dotColors.length]}88`;
+
+        const label = document.createElement("div");
+        label.className = "point-label";
+        label.textContent = word;
+
+        point.appendChild(dot);
+        point.appendChild(label);
+        demo.appendChild(point);
+    });
+}
+
+function loadAttentionExample() {
+    inputText.value = "The dog chased the cat because it was fast";
+    analyzeButton.click();
+}
+</script>
+
+</body>
+</html>
